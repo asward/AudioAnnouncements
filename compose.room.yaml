@@ -1,0 +1,14 @@
+# Extra room Pis: the room player only. Uses the same image and .env as the main Pi.
+services:
+  vlc:
+    build: ./vlc
+    image: announcer-vlc
+    env_file: .env
+    ports:
+      - "8081:8081"   # HTTP interface, used by the app (password protected)
+      - "4212:4212"   # telnet interface, used by Home Assistant (vlc_telnet)
+    devices:
+      - /dev/snd:/dev/snd
+    group_add:
+      - audio
+    restart: unless-stopped
