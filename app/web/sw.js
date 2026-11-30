@@ -1,5 +1,5 @@
 // Caches the app shell only. Audio, API calls, triggers and WebSockets always go to the network.
-const CACHE = 'announcer-shell-v1';
+const CACHE = 'announcer-shell-v2';
 const SHELL = ['/', '/app.js', '/live-worklet.js', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
 const NEVER_CACHE = ['/api/', '/media/', '/ws/', '/t/', '/manifest.webmanifest', '/healthz'];
 

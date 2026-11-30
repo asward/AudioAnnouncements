@@ -108,6 +108,8 @@ async function loadRooms() {
   }
   if (!state.selected.size) state.rooms.forEach((r) => state.selected.add(r.id));
   renderRooms();
+  fillUrlRoomSelect();
+  renderClips();
   const t = targets();
   const first = state.rooms.find((r) => r.ok && (t === 'all' || (t && t.includes(r.id))));
   if (first && typeof first.volume === 'number') setVolumeUi(first.volume);
@@ -148,6 +150,8 @@ function saveSelection() {
 
 // --- clips and boards ------------------------------------------------------------
 
+const EMOJI_PICKS = ['🔔', '📢', '🍽️', '🚗', '🛏️', '🎉', '⚠️', '🐶', '🧺', '📦', '🚿', '👋'];
+
 async function loadLibrary() {
   try {
     [state.clips, state.boards] = await Promise.all([api('/api/clips'), api('/api/boards')]);
@@ -156,51 +160,101 @@ async function loadLibrary() {
     return;
   }
   renderBoards();
+  renderClips();
+  fillBoardSelect();
 }
 
 async function saveBoards() {
-  state.boards = await api('/api/boards', { method: 'PUT', json: state.boards });
+  try {
+    state.boards = await api('/api/boards', { method: 'PUT', json: state.boards });
+  } catch (e) { toast(e.message); }
   renderBoards();
+  fillBoardSelect();
 }
 
 function renderBoards() {
   const box = $('#boards');
   box.replaceChildren();
   const known = new Set(state.clips.map((c) => c.id));
-  state.boards.boards.forEach((board, index) => {
-    const clipIds = board.clips.filter((id) => known.has(id));
-    const actions = el('span', { className: 'board-actions row' },
-      el('button', { className: 'icon', textContent: '✎', title: 'Rename', onclick: () => renameBoard(index) }),
-      el('button', { className: 'icon', textContent: '🗑', title: 'Delete board', onclick: () => deleteBoard(index) }));
-    const grid = el('div', { className: 'grid' }, ...clipIds.map((id) => clipButton(id, index)));
-    if (!clipIds.length) grid.append(el('span', { className: 'empty', textContent: 'No clips yet. Use ✏️ to add some.' }));
-    box.append(el('section', {}, el('h2', {}, el('span', { textContent: board.name }), actions), grid));
+  state.boards.boards.forEach((board, boardIndex) => {
+    const head = el('h2', {},
+      el('span', { textContent: board.name }),
+      el('span', { className: 'row edit-only' },
+        el('button', { className: 'small', textContent: '+ Clips', onclick: () => openPicker(boardIndex) }),
+        el('button', { className: 'icon', textContent: '✎', title: 'Rename board', onclick: () => renameBoard(boardIndex) }),
+        el('button', { className: 'icon', textContent: '🗑', title: 'Delete board (clips are kept)', onclick: (e) => deleteBoard(boardIndex, e.currentTarget) })));
+    const grid = el('div', { className: 'grid' });
+    board.clips.forEach((button, buttonIndex) => {
+      if (known.has(button.clip)) grid.append(padButton(button, boardIndex, buttonIndex));
+    });
+    if (!grid.children.length) {
+      grid.append(el('span', { className: 'empty', textContent: 'No buttons yet. Tap ✏️ Edit, then + Clips.' }));
+    }
+    box.append(el('section', {}, head, grid));
   });
-  const all = el('div', { className: 'grid' }, ...state.clips.map((c) => clipButton(c.id, null)));
-  if (!state.clips.length) all.append(el('span', { className: 'empty', textContent: 'No clips yet. Record or upload one.' }));
-  box.append(el('section', {}, el('h2', { textContent: 'All clips' }), all));
-  fillBoardSelect();
+  if (!state.boards.boards.length) {
+    box.append(el('section', {}, el('span', { className: 'empty', textContent: 'No boards yet. Tap ✏️ Edit, then + New board.' })));
+  }
 }
 
-function clipButton(clipId, boardIndex) {
-  const play = el('button', { className: 'play', textContent: label(clipId), onclick: () => playClip(clipId) });
-  const edit = el('span', { className: 'edit' });
-  if (boardIndex !== null) {
-    edit.append(el('button', { textContent: '✕', title: 'Remove from board', onclick: () => removeFromBoard(boardIndex, clipId) }));
-  } else {
-    const pick = el('select', { title: 'Add to board' }, el('option', { value: '', textContent: '+ board' }),
-      ...state.boards.boards.map((b, i) => el('option', { value: String(i), textContent: b.name })));
-    pick.onchange = () => { if (pick.value !== '') addToBoard(Number(pick.value), clipId); };
-    const del = el('button', { textContent: '🗑', title: 'Delete clip' });
-    del.onclick = () => {
-      if (del.dataset.armed) { deleteClip(clipId); return; }
-      del.dataset.armed = '1';
-      del.textContent = 'Sure?';
-      setTimeout(() => { delete del.dataset.armed; del.textContent = '🗑'; }, 3000);
-    };
-    edit.append(pick, del);
-  }
-  return el('div', { className: 'clip' }, play, edit);
+function padButton(button, boardIndex, buttonIndex) {
+  const pad = el('button', { className: 'pad' });
+  if (button.emoji) pad.append(el('span', { className: 'emoji', textContent: button.emoji }));
+  pad.append(el('span', { className: 'text', textContent: button.label || label(button.clip) }));
+  pad.onclick = () => {
+    if (document.body.classList.contains('editing')) editButton(boardIndex, buttonIndex);
+    else playClip(button.clip);
+  };
+  return pad;
+}
+
+function openPicker(boardIndex) {
+  const board = state.boards.boards[boardIndex];
+  const onBoard = new Set(board.clips.map((b) => b.clip));
+  $('#picker-board').textContent = board.name;
+  const list = $('#picker-list');
+  list.replaceChildren(...state.clips.map((clip) => el('label', {},
+    el('input', { type: 'checkbox', value: clip.id, checked: false }),
+    el('span', { textContent: label(clip.id) }),
+    onBoard.has(clip.id) ? el('span', { className: 'muted', textContent: '(on board)' }) : '')));
+  if (!state.clips.length) list.append(el('p', { className: 'empty', textContent: 'No clips yet. Record or upload one first.' }));
+  const dlg = $('#picker');
+  dlg.addEventListener('close', () => {
+    if (dlg.returnValue !== 'ok') return;
+    const picked = [...list.querySelectorAll('input:checked')].map((i) => ({ clip: i.value }));
+    if (!picked.length) return;
+    board.clips.push(...picked);
+    saveBoards();
+  }, { once: true });
+  dlg.showModal();
+}
+
+function editButton(boardIndex, buttonIndex) {
+  const board = state.boards.boards[boardIndex];
+  const button = board.clips[buttonIndex];
+  $('#be-clip').textContent = button.clip;
+  $('#be-emoji').value = button.emoji || '';
+  $('#be-label').value = button.label || '';
+  $('#be-picks').replaceChildren(...EMOJI_PICKS.map((emoji) => el('button', {
+    type: 'button', textContent: emoji, onclick: () => { $('#be-emoji').value = emoji; },
+  })));
+  const dlg = $('#button-editor');
+  dlg.addEventListener('close', () => {
+    const action = dlg.returnValue;
+    if (action === 'cancel' || !action) return;
+    if (action === 'remove') board.clips.splice(buttonIndex, 1);
+    else {
+      button.emoji = $('#be-emoji').value.trim() || undefined;
+      button.label = $('#be-label').value.trim() || undefined;
+      const to = buttonIndex + (action === 'left' ? -1 : action === 'right' ? 1 : 0);
+      if (to !== buttonIndex && to >= 0 && to < board.clips.length) {
+        board.clips.splice(buttonIndex, 1);
+        board.clips.splice(to, 0, button);
+      }
+    }
+    saveBoards();
+  }, { once: true });
+  dlg.showModal();
 }
 
 async function playClip(clip) {
@@ -212,35 +266,107 @@ async function playClip(clip) {
   } catch (e) { toast(e.message); }
 }
 
-async function addToBoard(index, clipId) {
-  const board = state.boards.boards[index];
-  if (!board.clips.includes(clipId)) board.clips.push(clipId);
-  await saveBoards().catch((e) => toast(e.message));
-}
-
-async function removeFromBoard(index, clipId) {
-  const board = state.boards.boards[index];
-  board.clips = board.clips.filter((c) => c !== clipId);
-  await saveBoards().catch((e) => toast(e.message));
-}
-
 async function renameBoard(index) {
   const name = await askText('Board name', state.boards.boards[index].name);
   if (!name) return;
   state.boards.boards[index].name = name;
-  await saveBoards().catch((e) => toast(e.message));
+  await saveBoards();
 }
 
-async function deleteBoard(index) {
-  state.boards.boards.splice(index, 1);
-  await saveBoards().catch((e) => toast(e.message));
+function armed(button, run) {
+  // Two taps to confirm a destructive action, without a blocking dialog.
+  if (button.dataset.armed) { run(); return; }
+  const original = button.textContent;
+  button.dataset.armed = '1';
+  button.textContent = 'Sure?';
+  setTimeout(() => { delete button.dataset.armed; button.textContent = original; }, 3000);
+}
+
+function deleteBoard(index, button) {
+  armed(button, () => { state.boards.boards.splice(index, 1); saveBoards(); });
 }
 
 async function newBoard() {
   const name = await askText('New board name');
   if (!name) return;
   state.boards.boards.push({ name, clips: [] });
-  await saveBoards().catch((e) => toast(e.message));
+  await saveBoards();
+}
+
+// --- all clips page --------------------------------------------------------------
+
+function urlRoom() {
+  if (LOCKED) return LOCKED;
+  return $('#url-room').value || 'all';
+}
+
+function triggerUrl(clipId) {
+  const params = new URLSearchParams();
+  if ($('#url-token').checked && state.token) params.set('token', state.token);
+  const query = params.toString();
+  return `${location.origin}/t/${urlRoom()}/${encodeURIComponent(clipId)}${query ? `?${query}` : ''}`;
+}
+
+function fillUrlRoomSelect() {
+  const sel = $('#url-room');
+  const current = sel.value || (LOCKED || 'all');
+  const options = [['all', 'All rooms'], ...state.rooms.map((r) => [r.id, r.name])];
+  sel.replaceChildren(...options.map(([value, text]) => el('option', { value, textContent: text })));
+  sel.value = options.some(([v]) => v === current) ? current : 'all';
+  sel.disabled = Boolean(LOCKED);
+}
+
+function renderClips() {
+  const list = $('#clip-list');
+  list.replaceChildren();
+  const onBoards = {};
+  state.boards.boards.forEach((b) => b.clips.forEach((btn) => { (onBoards[btn.clip] ||= new Set()).add(b.name); }));
+  for (const clip of state.clips) {
+    const url = triggerUrl(clip.id);
+    const urlInput = el('input', { value: url, readOnly: true, onfocus: (e) => e.target.select() });
+    const boards = onBoards[clip.id] ? [...onBoards[clip.id]].join(', ') : 'not on a board';
+    const del = el('button', { className: 'small danger', textContent: '🗑', title: 'Delete clip' });
+    del.onclick = () => armed(del, () => deleteClip(clip.id));
+    list.append(el('div', { className: 'clip-row' },
+      el('div', {},
+        el('div', { className: 'name', textContent: label(clip.id) }),
+        el('div', { className: 'meta', textContent: `${clip.file} · ${formatSize(clip.size)} · ${boards}` })),
+      el('div', { className: 'row' },
+        el('button', { className: 'small', textContent: '▶', title: 'Play to the selected rooms', onclick: () => playClip(clip.id) }),
+        del),
+      el('div', { className: 'url' }, urlInput,
+        el('button', { className: 'small', textContent: 'Copy', onclick: () => copyText(url) }))));
+  }
+  if (!state.clips.length) list.append(el('p', { className: 'empty', textContent: 'No clips yet. Record one on the Talk page or upload one.' }));
+  renderHaExample();
+}
+
+function renderHaExample() {
+  const sample = state.clips[0] ? state.clips[0].id : 'doorbell';
+  const token = $('#url-token').checked && state.token ? `?token=${encodeURIComponent(state.token)}` : '';
+  $('#ha-example').textContent = `# configuration.yaml
+rest_command:
+  announce:
+    url: "${location.origin}/t/{{ rooms | default('all') }}/{{ clip }}${token}"
+
+# in an automation or script:
+action: rest_command.announce
+data:
+  clip: ${sample}
+  rooms: ${urlRoom()}`;
+}
+
+function formatSize(bytes) {
+  return bytes > 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Copied');
+  } catch {
+    toast('Copy failed: select the URL and copy it by hand');
+  }
 }
 
 async function deleteClip(clipId) {
@@ -266,6 +392,25 @@ function fillBoardSelect() {
   sel.replaceChildren(el('option', { value: '', textContent: 'No board' }),
     ...state.boards.boards.map((b) => el('option', { value: b.name, textContent: b.name })));
   sel.value = current;
+}
+
+// --- pages -----------------------------------------------------------------------
+
+const PAGES = { '#/': 'main', '': 'main', '#/boards': 'boards', '#/clips': 'clips' };
+
+function showPage() {
+  const page = PAGES[location.hash] || 'main';
+  document.body.dataset.page = page;
+  document.querySelectorAll('nav a').forEach((a) => {
+    if (a.dataset.nav === page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  if (page !== 'boards') setEditing(false);
+  window.scrollTo(0, 0);
+}
+
+function setEditing(on) {
+  document.body.classList.toggle('editing', on);
+  $('#edit-toggle').setAttribute('aria-pressed', String(on));
 }
 
 // --- stop and volume -----------------------------------------------------------
@@ -537,10 +682,10 @@ $('#stop-btn').onclick = stopAll;
 $('#volume').oninput = (e) => { $('#volume-val').textContent = e.target.value; };
 $('#volume').onchange = (e) => setVolume(Number(e.target.value));
 $('#settings-btn').onclick = openSettings;
-$('#edit-toggle').onclick = (e) => {
-  const on = document.body.classList.toggle('editing');
-  e.currentTarget.setAttribute('aria-pressed', String(on));
-};
+$('#edit-toggle').onclick = () => setEditing(!document.body.classList.contains('editing'));
+$('#url-room').onchange = renderClips;
+$('#url-token').onchange = renderClips;
+window.addEventListener('hashchange', showPage);
 $('#new-board').onclick = newBoard;
 $('#upload-btn').onclick = () => $('#upload-input').click();
 $('#upload-input').onchange = (e) => { const f = e.target.files[0]; if (f) uploadFile(f); e.target.value = ''; };
@@ -563,6 +708,7 @@ document.addEventListener('visibilitychange', () => {
   else loadRooms();
 });
 
+showPage();
 if (LOCKED) document.title = `Announcer · ${LOCKED === 'all' ? 'All rooms' : LOCKED}`;
 
 async function init() {

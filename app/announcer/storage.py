@@ -148,7 +148,7 @@ class Storage:
         path.unlink()
         boards = self.get_boards()
         for board in boards["boards"]:
-            board["clips"] = [c for c in board["clips"] if c != path.stem]
+            board["clips"] = [b for b in board["clips"] if b["clip"] != path.stem]
         self.put_boards(boards)
         return True
 
@@ -187,7 +187,10 @@ class Storage:
 
 
 def validate_boards(data: Any) -> dict[str, Any]:
-    """Boards look like {"boards": [{"name": "Main", "clips": ["doorbell", ...]}]}."""
+    """Boards look like {"boards": [{"name": "Main", "clips": [{"clip": "doorbell", "label": "Door", "emoji": "🔔"}]}]}.
+
+    label and emoji are optional. A bare clip id string is accepted for a button too.
+    """
     if not isinstance(data, dict) or not isinstance(data.get("boards"), list):
         raise StorageError('boards must look like {"boards": [{"name": ..., "clips": [...]}]}')
     out = []
@@ -195,7 +198,22 @@ def validate_boards(data: Any) -> dict[str, Any]:
         if not isinstance(board, dict) or not isinstance(board.get("name"), str):
             raise StorageError("each board needs a name")
         clips = board.get("clips", [])
-        if not isinstance(clips, list) or not all(isinstance(c, str) for c in clips):
-            raise StorageError("board clips must be a list of clip ids")
-        out.append({"name": board["name"].strip()[:60], "clips": list(dict.fromkeys(clips))})
+        if not isinstance(clips, list):
+            raise StorageError("board clips must be a list of buttons")
+        out.append({"name": board["name"].strip()[:60], "clips": [_button(b) for b in clips]})
     return {"boards": out}
+
+
+def _button(item: Any) -> dict[str, str]:
+    if isinstance(item, str):
+        item = {"clip": item}
+    if not isinstance(item, dict) or not isinstance(item.get("clip"), str) or not item["clip"]:
+        raise StorageError('each board button needs a clip id: {"clip": ..., "label"?: ..., "emoji"?: ...}')
+    button = {"clip": item["clip"]}
+    for key, limit in (("label", 40), ("emoji", 16)):
+        value = item.get(key)
+        if value is not None and not isinstance(value, str):
+            raise StorageError(f"button {key} must be text")
+        if value and value.strip():
+            button[key] = value.strip()[:limit]
+    return button

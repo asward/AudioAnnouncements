@@ -18,6 +18,7 @@
       color-scheme: light dark;
       --bg: #f4f5f7; --card: #fff; --text: #111827; --muted: #6b7280; --line: #e5e7eb;
       --accent: #2563eb; --accent-text: #fff; --live: #dc2626; --ok: #16a34a; --err: #dc2626;
+      --nav-h: 3.6rem;
     }
     @media (prefers-color-scheme: dark) {
       :root { --bg: #0f1115; --card: #1a1d23; --text: #f3f4f6; --muted: #9ca3af; --line: #2a2f37; }
@@ -26,13 +27,17 @@
     body {
       margin: 0; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       background: var(--bg); color: var(--text);
-      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
     }
-    header { display: flex; align-items: center; gap: .5rem; padding: .75rem 1rem; }
+    header { display: flex; align-items: center; gap: .5rem; padding: .75rem 1rem; max-width: 40rem; margin: 0 auto; }
     header h1 { font-size: 1.15rem; margin: 0; flex: 1; }
-    main { max-width: 40rem; margin: 0 auto; padding: 0 1rem 6rem; }
+    main { max-width: 40rem; margin: 0 auto; padding: 0 1rem calc(var(--nav-h) + 2rem + env(safe-area-inset-bottom)); }
     section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: .9rem; margin-bottom: .9rem; }
-    h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 .6rem; display: flex; justify-content: space-between; align-items: center; }
+    [data-pages] { display: none; }
+    body[data-page="main"] [data-pages~="main"],
+    body[data-page="boards"] [data-pages~="boards"],
+    body[data-page="clips"] [data-pages~="clips"] { display: block; }
+    h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 .6rem; display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
     button, select, input { font: inherit; color: inherit; }
     button {
       border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: .55rem .8rem;
@@ -41,83 +46,110 @@
     button:active { transform: scale(.97); }
     button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
     button.danger { color: var(--err); }
+    button.small { padding: .3rem .6rem; font-size: .85rem; }
     button:disabled { opacity: .5; cursor: default; }
+    input[type=text], input[type=password], input:not([type]), select {
+      padding: .5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+    }
     .icon { background: none; border: none; font-size: 1.2rem; padding: .3rem .5rem; }
     .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+    .spacer { flex: 1; }
     .chips button { border-radius: 999px; }
-    .chips button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    .chips button[aria-pressed="true"], .seg button[aria-pressed="true"], button.toggle[aria-pressed="true"] {
+      background: var(--accent); color: var(--accent-text); border-color: var(--accent);
+    }
     .chips button .dot { display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; margin-right: .35rem; background: var(--muted); }
     .chips button .dot.ok { background: var(--ok); }
     .chips button .dot.err { background: var(--err); }
     .locked { font-weight: 600; }
     .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
     .seg button { border: none; border-radius: 0; }
-    .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
     input[type=range] { flex: 1; min-width: 8rem; }
     .hold {
       width: 100%; padding: 1.1rem; font-size: 1.1rem; font-weight: 600; border-radius: 14px;
       user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
     }
     .hold.active { background: var(--live); color: #fff; border-color: var(--live); }
+    #talk-btn { padding: 2.2rem 1rem; font-size: 1.25rem; }
     #live-indicator { margin-top: .5rem; font-weight: 600; color: var(--live); min-height: 1.4em; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .5rem; }
-    .clip { position: relative; display: flex; }
-    .clip > button.play { flex: 1; min-height: 3.2rem; text-align: left; overflow-wrap: anywhere; }
-    .clip .edit { display: none; position: absolute; top: -.4rem; right: -.4rem; gap: .2rem; }
-    body.editing .clip .edit { display: flex; }
-    .clip .edit button, .clip .edit select { padding: .1rem .4rem; font-size: .8rem; border-radius: 8px; background: var(--card); border: 1px solid var(--line); }
-    .board-actions { display: none; }
-    body.editing .board-actions { display: flex; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: .5rem; }
+    .pad {
+      min-height: 5rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem;
+      text-align: center; overflow-wrap: anywhere; user-select: none; -webkit-user-select: none;
+    }
+    .pad .emoji { font-size: 1.9rem; line-height: 1; }
+    .pad .text { font-size: .9rem; }
+    body.editing .pad { border-style: dashed; }
+    .edit-only { display: none !important; }
+    body.editing .edit-only { display: inline-flex !important; }
+    body.editing .view-only { display: none !important; }
+    .clip-row { display: grid; grid-template-columns: 1fr auto; gap: .35rem .5rem; padding: .6rem 0; border-top: 1px solid var(--line); }
+    .clip-row:first-child { border-top: none; }
+    .clip-row .name { font-weight: 600; overflow-wrap: anywhere; }
+    .clip-row .meta { color: var(--muted); font-size: .8rem; }
+    .clip-row .url { grid-column: 1 / -1; display: flex; gap: .4rem; align-items: center; }
+    code, .url input {
+      font: .8rem/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--bg);
+      border: 1px solid var(--line); border-radius: 8px; padding: .4rem .5rem; width: 100%; min-width: 0;
+    }
+    pre { margin: .5rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    pre code { display: block; }
     #recorded { display: none; margin-top: .6rem; }
     #recorded.show { display: block; }
     #recorded audio { width: 100%; margin-bottom: .5rem; }
-    #recorded input, #recorded select { padding: .5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); flex: 1; min-width: 8rem; }
+    #recorded input, #recorded select { flex: 1; min-width: 8rem; }
+    nav {
+      position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center;
+      background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 5;
+    }
+    nav a {
+      flex: 1; max-width: 13rem; height: var(--nav-h); display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: var(--muted); text-decoration: none; font-size: .75rem; gap: .1rem;
+    }
+    nav a span { font-size: 1.3rem; }
+    nav a[aria-current="page"] { color: var(--accent); font-weight: 600; }
     #toast {
-      position: fixed; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); transform: translateX(-50%);
-      background: #111827; color: #fff; padding: .6rem 1rem; border-radius: 10px; max-width: 90vw;
+      position: fixed; left: 50%; bottom: calc(var(--nav-h) + 1rem + env(safe-area-inset-bottom)); transform: translateX(-50%);
+      background: #111827; color: #fff; padding: .6rem 1rem; border-radius: 10px; max-width: 90vw; z-index: 10;
       opacity: 0; pointer-events: none; transition: opacity .2s;
     }
     #toast.show { opacity: .95; }
-    dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text); max-width: 26rem; width: 90vw; }
-    dialog input { width: 100%; padding: .5rem; margin: .5rem 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+    dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text); max-width: 26rem; width: 92vw; }
+    dialog input:not([type=checkbox]) { width: 100%; margin: .3rem 0 .6rem; }
+    dialog label { display: block; }
+    .emoji-picks button { padding: .25rem .4rem; font-size: 1.3rem; background: none; }
+    #picker-list { max-height: 50vh; overflow: auto; margin: .5rem 0; }
+    #picker-list label { display: flex; gap: .6rem; align-items: center; padding: .45rem .2rem; border-bottom: 1px solid var(--line); }
     .muted { color: var(--muted); font-size: .85rem; }
     .empty { color: var(--muted); font-size: .9rem; }
   </style>
 </head>
-<body>
+<body data-page="main">
   <header>
     <h1>📢 Announcer</h1>
-    <button class="icon" id="edit-toggle" title="Edit boards" aria-pressed="false">✏️</button>
     <button class="icon" id="settings-btn" title="Settings">⚙️</button>
   </header>
   <main>
-    <section>
+    <!-- Shared by the main and soundboard pages -->
+    <section data-pages="main boards">
       <h2>Rooms</h2>
       <div id="rooms" class="row chips"></div>
-    </section>
-
-    <section>
-      <div class="row">
-        <div class="seg" role="group" aria-label="Play mode">
-          <button id="mode-now" aria-pressed="true">Play now</button>
-          <button id="mode-queue" aria-pressed="false">Queue</button>
-        </div>
-        <button id="stop-btn" class="danger">■ Stop</button>
-      </div>
-      <div class="row" style="margin-top:.6rem">
+      <div class="row" style="margin-top:.7rem">
         <span class="muted">🔊</span>
         <input id="volume" type="range" min="0" max="100" step="5" value="80" aria-label="Volume">
-        <span id="volume-val" class="muted">80</span>
+        <span id="volume-val" class="muted" style="min-width:2ch">80</span>
+        <button id="stop-btn" class="danger small">■ Stop</button>
       </div>
     </section>
 
-    <section>
+    <!-- Main page -->
+    <section data-pages="main">
       <h2>Live</h2>
       <button id="talk-btn" class="hold">🎙️ Hold to talk</button>
       <div id="live-indicator" aria-live="polite"></div>
     </section>
 
-    <section>
+    <section data-pages="main">
       <h2>Record</h2>
       <button id="rec-btn" class="hold">⏺ Hold to record</button>
       <div id="recorded">
@@ -135,14 +167,52 @@
       </div>
     </section>
 
-    <div id="boards"></div>
+    <!-- Soundboard page -->
+    <section data-pages="boards">
+      <div class="row">
+        <div class="seg view-only" role="group" aria-label="Play mode">
+          <button id="mode-now" aria-pressed="true">Play now</button>
+          <button id="mode-queue" aria-pressed="false">Queue</button>
+        </div>
+        <button id="new-board" class="edit-only">+ New board</button>
+        <span class="spacer"></span>
+        <button id="edit-toggle" class="toggle" aria-pressed="false">✏️ Edit</button>
+      </div>
+    </section>
+    <div id="boards" data-pages="boards"></div>
 
-    <section class="board-actions row">
-      <button id="new-board">+ New board</button>
-      <label class="row"><button id="upload-btn" type="button">⬆ Upload clip</button>
-        <input id="upload-input" type="file" accept="audio/*" hidden></label>
+    <!-- All clips page -->
+    <section data-pages="clips">
+      <h2>Trigger URLs</h2>
+      <p class="muted" style="margin:0 0 .6rem">
+        Open a URL (GET) to play the clip. Use it for NFC tags, Shortcuts or Home Assistant.
+        <code style="display:inline;padding:.1rem .3rem;width:auto">{room}</code> can be <b>all</b>, one room or <b>kitchen,office</b>; add <b>&amp;mode=queue</b> to queue.
+      </p>
+      <div class="row">
+        <label class="muted" for="url-room">Room in URLs</label>
+        <select id="url-room"></select>
+        <label class="row muted"><input id="url-token" type="checkbox" checked> include token</label>
+      </div>
+      <details style="margin-top:.6rem">
+        <summary class="muted">Home Assistant example</summary>
+        <pre><code id="ha-example"></code></pre>
+      </details>
+    </section>
+    <section data-pages="clips">
+      <h2>
+        <span>All clips</span>
+        <button id="upload-btn" class="small" type="button">⬆ Upload</button>
+      </h2>
+      <input id="upload-input" type="file" accept="audio/*" hidden>
+      <div id="clip-list"></div>
     </section>
   </main>
+
+  <nav>
+    <a href="#/" data-nav="main"><span>🎙️</span>Talk</a>
+    <a href="#/boards" data-nav="boards"><span>🎛️</span>Soundboard</a>
+    <a href="#/clips" data-nav="clips"><span>🔗</span>Clips</a>
+  </nav>
 
   <dialog id="settings">
     <form method="dialog">
@@ -150,7 +220,7 @@
       <label>Access token
         <input id="token-input" type="password" autocomplete="off" placeholder="APP_TOKEN">
       </label>
-      <p class="muted">Stored on this device only. Room URLs: <span id="room-links"></span></p>
+      <p class="muted">Stored on this device only. Room pages: <span id="room-links"></span></p>
       <div class="row" style="justify-content:flex-end">
         <button value="cancel">Cancel</button>
         <button value="save" class="primary">Save</button>
@@ -165,6 +235,37 @@
       <div class="row" style="justify-content:flex-end">
         <button value="cancel">Cancel</button>
         <button value="ok" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="picker">
+    <form method="dialog">
+      <h3 style="margin:0">Add clips to <span id="picker-board"></span></h3>
+      <div id="picker-list"></div>
+      <div class="row" style="justify-content:flex-end">
+        <button value="cancel">Cancel</button>
+        <button value="ok" class="primary">Add</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="button-editor">
+    <form method="dialog">
+      <h3 style="margin:0 0 .2rem">Edit button</h3>
+      <p class="muted" style="margin:0 0 .6rem">Clip: <span id="be-clip"></span></p>
+      <label>Emoji <input id="be-emoji" autocomplete="off" placeholder="e.g. 🔔"></label>
+      <div class="row emoji-picks" id="be-picks"></div>
+      <label>Label <input id="be-label" autocomplete="off" placeholder="Defaults to the clip name"></label>
+      <div class="row" style="margin-bottom:.6rem">
+        <button value="left" type="submit">◀ Move</button>
+        <button value="right" type="submit">Move ▶</button>
+        <span class="spacer"></span>
+        <button value="remove" class="danger">Remove</button>
+      </div>
+      <div class="row" style="justify-content:flex-end">
+        <button value="cancel">Cancel</button>
+        <button value="save" class="primary">Save</button>
       </div>
     </form>
   </dialog>

@@ -183,7 +183,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
             if target is None:
                 target = {"name": board, "clips": []}
                 boards["boards"].append(target)
-            target["clips"].append(clip["id"])
+            target["clips"].append({"clip": clip["id"]})
             storage.put_boards(boards)
         log.info("saved clip %s (%d bytes)", clip["file"], clip["size"])
         return clip

@@ -117,7 +117,19 @@ def test_upload_play_and_boards(client: TestClient, fake: FakeVLC) -> None:
     clip = upload(client, board="Main")
     assert clip["id"] == "door-bell"
     assert upload(client)["id"] == "door-bell-2"  # never clobbers
-    assert client.get("/api/boards").json() == {"boards": [{"name": "Main", "clips": ["door-bell"]}]}
+    assert client.get("/api/boards").json() == {"boards": [{"name": "Main", "clips": [{"clip": "door-bell"}]}]}
+
+    # Buttons carry an optional emoji and label; bare ids are still accepted.
+    boards = {
+        "boards": [{"name": "Main", "clips": [{"clip": "door-bell", "emoji": "🔔", "label": " Door "}, "door-bell-2"]}]
+    }
+    assert client.put("/api/boards", json=boards).json()["boards"][0]["clips"] == [
+        {"clip": "door-bell", "label": "Door", "emoji": "🔔"},
+        {"clip": "door-bell-2"},
+    ]
+    assert (
+        client.put("/api/boards", json={"boards": [{"name": "x", "clips": [{"label": "no clip"}]}]}).status_code == 400
+    )
 
     res = client.post("/api/play", json={"clip": "door-bell", "rooms": "all"}).json()
     assert res["rooms"] == {"kitchen": {"ok": True}, "office": {"ok": True}}
@@ -132,7 +144,7 @@ def test_upload_play_and_boards(client: TestClient, fake: FakeVLC) -> None:
     assert client.get("/media/clips/..%2F..%2Fetc%2Fpasswd").status_code == 404
 
     assert client.delete("/api/clips/door-bell").status_code == 200
-    assert client.get("/api/boards").json()["boards"][0]["clips"] == []
+    assert client.get("/api/boards").json()["boards"][0]["clips"] == [{"clip": "door-bell-2"}]
 
 
 def test_offline_room_does_not_fail_others(client: TestClient, fake: FakeVLC) -> None:
