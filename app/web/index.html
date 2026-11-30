@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f2937">
+  <meta name="announcer-room" content="__ROOM__">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Announcer">
+  <title>Announcer</title>
+  <link rel="manifest" href="/manifest.webmanifest?room=__ROOM__">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f4f5f7; --card: #fff; --text: #111827; --muted: #6b7280; --line: #e5e7eb;
+      --accent: #2563eb; --accent-text: #fff; --live: #dc2626; --ok: #16a34a; --err: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0f1115; --card: #1a1d23; --text: #f3f4f6; --muted: #9ca3af; --line: #2a2f37; }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text);
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    header { display: flex; align-items: center; gap: .5rem; padding: .75rem 1rem; }
+    header h1 { font-size: 1.15rem; margin: 0; flex: 1; }
+    main { max-width: 40rem; margin: 0 auto; padding: 0 1rem 6rem; }
+    section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: .9rem; margin-bottom: .9rem; }
+    h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 .6rem; display: flex; justify-content: space-between; align-items: center; }
+    button, select, input { font: inherit; color: inherit; }
+    button {
+      border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: .55rem .8rem;
+      cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    button:active { transform: scale(.97); }
+    button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    button.danger { color: var(--err); }
+    button:disabled { opacity: .5; cursor: default; }
+    .icon { background: none; border: none; font-size: 1.2rem; padding: .3rem .5rem; }
+    .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+    .chips button { border-radius: 999px; }
+    .chips button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    .chips button .dot { display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; margin-right: .35rem; background: var(--muted); }
+    .chips button .dot.ok { background: var(--ok); }
+    .chips button .dot.err { background: var(--err); }
+    .locked { font-weight: 600; }
+    .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+    .seg button { border: none; border-radius: 0; }
+    .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+    input[type=range] { flex: 1; min-width: 8rem; }
+    .hold {
+      width: 100%; padding: 1.1rem; font-size: 1.1rem; font-weight: 600; border-radius: 14px;
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
+    }
+    .hold.active { background: var(--live); color: #fff; border-color: var(--live); }
+    #live-indicator { margin-top: .5rem; font-weight: 600; color: var(--live); min-height: 1.4em; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .5rem; }
+    .clip { position: relative; display: flex; }
+    .clip > button.play { flex: 1; min-height: 3.2rem; text-align: left; overflow-wrap: anywhere; }
+    .clip .edit { display: none; position: absolute; top: -.4rem; right: -.4rem; gap: .2rem; }
+    body.editing .clip .edit { display: flex; }
+    .clip .edit button, .clip .edit select { padding: .1rem .4rem; font-size: .8rem; border-radius: 8px; background: var(--card); border: 1px solid var(--line); }
+    .board-actions { display: none; }
+    body.editing .board-actions { display: flex; }
+    #recorded { display: none; margin-top: .6rem; }
+    #recorded.show { display: block; }
+    #recorded audio { width: 100%; margin-bottom: .5rem; }
+    #recorded input, #recorded select { padding: .5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); flex: 1; min-width: 8rem; }
+    #toast {
+      position: fixed; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); transform: translateX(-50%);
+      background: #111827; color: #fff; padding: .6rem 1rem; border-radius: 10px; max-width: 90vw;
+      opacity: 0; pointer-events: none; transition: opacity .2s;
+    }
+    #toast.show { opacity: .95; }
+    dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text); max-width: 26rem; width: 90vw; }
+    dialog input { width: 100%; padding: .5rem; margin: .5rem 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+    .muted { color: var(--muted); font-size: .85rem; }
+    .empty { color: var(--muted); font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📢 Announcer</h1>
+    <button class="icon" id="edit-toggle" title="Edit boards" aria-pressed="false">✏️</button>
+    <button class="icon" id="settings-btn" title="Settings">⚙️</button>
+  </header>
+  <main>
+    <section>
+      <h2>Rooms</h2>
+      <div id="rooms" class="row chips"></div>
+    </section>
+
+    <section>
+      <div class="row">
+        <div class="seg" role="group" aria-label="Play mode">
+          <button id="mode-now" aria-pressed="true">Play now</button>
+          <button id="mode-queue" aria-pressed="false">Queue</button>
+        </div>
+        <button id="stop-btn" class="danger">■ Stop</button>
+      </div>
+      <div class="row" style="margin-top:.6rem">
+        <span class="muted">🔊</span>
+        <input id="volume" type="range" min="0" max="100" step="5" value="80" aria-label="Volume">
+        <span id="volume-val" class="muted">80</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>Live</h2>
+      <button id="talk-btn" class="hold">🎙️ Hold to talk</button>
+      <div id="live-indicator" aria-live="polite"></div>
+    </section>
+
+    <section>
+      <h2>Record</h2>
+      <button id="rec-btn" class="hold">⏺ Hold to record</button>
+      <div id="recorded">
+        <audio id="rec-preview" controls playsinline></audio>
+        <div class="row" style="margin-bottom:.5rem">
+          <input id="rec-name" placeholder="Name (to save)" autocomplete="off">
+          <select id="rec-board" aria-label="Board"></select>
+        </div>
+        <div class="row">
+          <button id="rec-play" class="primary">Play</button>
+          <button id="rec-save">Save</button>
+          <button id="rec-both">Play &amp; save</button>
+          <button id="rec-discard" class="danger">Discard</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="boards"></div>
+
+    <section class="board-actions row">
+      <button id="new-board">+ New board</button>
+      <label class="row"><button id="upload-btn" type="button">⬆ Upload clip</button>
+        <input id="upload-input" type="file" accept="audio/*" hidden></label>
+    </section>
+  </main>
+
+  <dialog id="settings">
+    <form method="dialog">
+      <h3 style="margin-top:0">Settings</h3>
+      <label>Access token
+        <input id="token-input" type="password" autocomplete="off" placeholder="APP_TOKEN">
+      </label>
+      <p class="muted">Stored on this device only. Room URLs: <span id="room-links"></span></p>
+      <div class="row" style="justify-content:flex-end">
+        <button value="cancel">Cancel</button>
+        <button value="save" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="prompt">
+    <form method="dialog">
+      <label id="prompt-label"></label>
+      <input id="prompt-input" autocomplete="off">
+      <div class="row" style="justify-content:flex-end">
+        <button value="cancel">Cancel</button>
+        <button value="ok" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# One table per room. The key is the room id used in URLs (lowercase slug; "all" is reserved).
+# vlc_url is the room's VLC HTTP interface as seen from the app container.
+
+[rooms.kitchen]
+name = "Kitchen"
+vlc_url = "http://vlc:8081"   # the main Pi's own player (compose service name)
+default_volume = 80           # optional, 0-100, applied when the app starts
+
+[rooms.office]
+name = "Office"
+vlc_url = "http://192.168.1.22:8081"
+# vlc_password = "..."        # optional, overrides VLC_PASSWORD for this room
