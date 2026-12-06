@@ -1,0 +1,32 @@
+[project]
+name = "announcer"
+version = "0.1.0"
+description = "Self-hosted one-way home announcements through VLC"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115,<1",       # routes, validation, WebSockets
+  "uvicorn>=0.30,<1",        # ASGI server
+  "websockets>=13",          # WebSocket support for uvicorn (live talk)
+  "httpx>=0.27,<1",          # async client for the VLC HTTP interfaces
+  "python-multipart>=0.0.9", # clip uploads (multipart forms)
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["announcer"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "BLE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

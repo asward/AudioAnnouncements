@@ -1,0 +1,26 @@
+# Main Pi: the app plus this Pi's own room player.
+services:
+  app:
+    build: ./app
+    image: announcer-app
+    env_file: .env
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+      - ./config:/config:ro
+    user: "${PUID:-1000}:${PGID:-1000}"
+    restart: unless-stopped
+
+  vlc:
+    build: ./vlc
+    image: announcer-vlc
+    env_file: .env
+    ports:
+      - "8081:8081"   # HTTP interface, used by the app (password protected)
+      - "4212:4212"   # telnet interface, used by Home Assistant (vlc_telnet)
+    devices:
+      - /dev/snd:/dev/snd
+    group_add:
+      - audio
+    restart: unless-stopped
